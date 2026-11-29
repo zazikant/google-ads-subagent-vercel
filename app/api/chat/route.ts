@@ -20,7 +20,7 @@
 import { randomUUID } from 'node:crypto';
 
 interface ChatRequest {
-  model: 'opencode-hy4' | 'opencode-glm-5.3';
+  model: 'opencode-minimax-m3' | 'opencode-glm-5.3';
   messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>;
   maxTokens?: number;
   temperature?: number;
@@ -36,13 +36,16 @@ interface ProviderConfig {
 }
 
 const PROVIDERS: Record<ChatRequest['model'], ProviderConfig> = {
-  'opencode-hy4': {
+  'opencode-minimax-m3': {
     baseUrl: 'https://opencode.ai/zen/go/v1/chat/completions',
-    model: 'hy4',
+    model: 'minimax-m3',
     defaultMaxTokens: 2048,
-    // hy4 supports only reasoning_effort "none" | "high" (catalog metadata).
-    // Its default (high) exhausts max_tokens on the reasoning channel before
-    // any content is emitted — verified live 2026-11-29. Send "none".
+    // minimax-m3 is a reasoning model with a TOGGLE (catalog metadata:
+    // reasoning {toggle:true}, no effort levels). Its chain-of-thought
+    // comes back INLINE in content wrapped in <think>...</think> when not
+    // disabled (verified live 2026-11-29) — the gateway ignores
+    // reasoning_effort for it. reasoning:{enabled:false} turns the toggle
+    // off: clean output in ~1-3s.
     reasoningEffort: 'none',
     acceptsReasoningNone: true,
   },
@@ -113,7 +116,12 @@ export async function POST(req: Request): Promise<Response> {
     temperature: body.temperature ?? 0.3,
     stream: false,
   };
-  if (config.reasoningEffort) {
+  if (config.reasoningEffort === 'none') {
+    // 'none' = reasoning-disabled toggle models (minimax-m3): send the
+    // reasoning object — the gateway ignores reasoning_effort for it, and
+    // its chain-of-thought would otherwise come back INLINE in content.
+    upstreamBody.reasoning = { enabled: false };
+  } else if (config.reasoningEffort) {
     upstreamBody.reasoning_effort = config.reasoningEffort;
   }
 

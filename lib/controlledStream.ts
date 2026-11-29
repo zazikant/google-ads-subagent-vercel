@@ -22,6 +22,25 @@ import { MODELS } from './models';
 import type { ChatMessage, ModelId } from './types';
 
 /**
+ * Strip MiniMax-style inline chain-of-thought from model content.
+ * minimax-m3 emits its reasoning INLINE in `content` wrapped in
+ * <think>...</think> when reasoning is not disabled (verified live
+ * 2026-11-29 — no separate reasoning_content channel). With
+ * `reasoning: { enabled: false }` the gateway suppresses the block, but
+ * we strip defensively so a stray block (param ignored by an upstream
+ * path, model quirk) never reaches pipeline output. An unclosed <think>
+ * (truncated mid-reasoning) yields "" — callers treat that as an empty
+ * round / empty content.
+ */
+function stripThinkBlocks(text: string): string {
+  if (!text.includes('<think>')) return text;
+  return text
+    .replace(/<think>[\s\S]*?<\/think>\s*/g, '')
+    .replace(/<think>[\s\S]*$/, '')
+    .trim();
+}
+
+/**
  * Generate a UUID via Web Crypto. The /api/chat-stream route runs on the
  * Edge Runtime, which cannot import 'node:crypto'. `crypto.randomUUID()` is
  * available globally in Edge and Node 19+.
@@ -316,7 +335,14 @@ export async function chatCompletionControlled(
             messages: roundMessages,
             max_tokens: opts.maxTokens ?? config.defaultMaxTokens,
             temperature: opts.temperature ?? 0.3,
-            ...(config.reasoningEffort ? { reasoning_effort: config.reasoningEffort } : {}),
+            // reasoningEffort 'none' = reasoning-disabled toggle models
+            // (minimax-m3): send the reasoning object — the gateway ignores
+            // reasoning_effort for it. GLM 5.3 ('low') keeps the flat param.
+            ...(config.reasoningEffort === 'none'
+              ? { reasoning: { enabled: false } }
+              : config.reasoningEffort
+                ? { reasoning_effort: config.reasoningEffort }
+                : {}),
           },
           controller.signal,
           opts.onChunk,
@@ -379,7 +405,11 @@ export async function chatCompletionControlled(
 
     // Reasoning-as-content fallback: if the model returned only
     // reasoning_content (no content), surface it as content.
-    let roundContent = roundResult.content;
+    // Strip inline <think> blocks first: minimax-m3 emits its
+    // chain-of-thought INSIDE content when reasoning is not disabled
+    // (verified live 2026-11-29) — the visible content is what we keep
+    // and resume from in continuation rounds.
+    let roundContent = stripThinkBlocks(roundResult.content);
     const roundReasoning = roundResult.reasoning;
     if (!roundContent && roundReasoning) {
       log(opts, `round=${round} empty content — using ${roundReasoning.length} chars of reasoning as content`);

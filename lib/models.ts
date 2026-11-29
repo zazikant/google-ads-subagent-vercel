@@ -1,17 +1,18 @@
 import type { ModelConfig, ModelId } from './types';
 
 export const MODELS: Record<ModelId, ModelConfig> = {
-  'opencode-hy4': {
-    id: 'opencode-hy4',
-    name: 'OpenCode Go — Hy4',
+  'opencode-minimax-m3': {
+    id: 'opencode-minimax-m3',
+    name: 'OpenCode Go — MiniMax M3',
     description:
-      'Hy4 (tencent/hy4) via opencode.ai/zen/go. Replaced NVIDIA gpt-oss-120b/20b as the default (2026-11-29). hy4 supports only reasoning_effort "none" | "high" — its default (high) exhausts max_tokens on the reasoning channel before any content is emitted, so we send "none": verified against the live gateway with a real prompt (2/2 clean runs, TTFB ~1.5s, full output in ~2.3s).',
+      'MiniMax M3 (minimax/MiniMax-M3) via opencode.ai/zen/go. Replaced NVIDIA gpt-oss-120b/20b (2026-11-29) and then Hy4 (2026-11-29) as the default. minimax-m3 is a reasoning model with a TOGGLE (catalog: reasoning {toggle:true}, no effort levels) — its chain-of-thought comes back INLINE in content wrapped in <think>...</think> when not disabled (no separate reasoning channel). reasoning:{enabled:false} turns the toggle off: verified against the live gateway (2/2 clean runs, 0.8-3s total, no think block); the streaming client also strips stray <think> blocks defensively.',
     baseUrl: 'https://opencode.ai/zen/go/v1/chat/completions',
-    model: 'hy4',
+    model: 'minimax-m3',
     reasoningEffort: 'none',
     docsUrl: 'https://opencode.ai/docs/go',
-    // hy4 with reasoning disabled responds in 2-15s — 50s per-call timeout
-    // is comfortable. Full inter-stage cooldowns kept from the NVIDIA setup.
+    // minimax-m3 with reasoning disabled responds in ~1-3s — 50s per-call
+    // timeout is comfortable. Full inter-stage cooldowns kept from the
+    // NVIDIA setup.
     timeoutMs: 50_000,
     defaultMaxTokens: 2048,
     cooldownMultiplier: 1,
@@ -37,7 +38,7 @@ export const MODELS: Record<ModelId, ModelConfig> = {
   },
 };
 
-export const DEFAULT_MODEL: ModelId = 'opencode-hy4';
+export const DEFAULT_MODEL: ModelId = 'opencode-minimax-m3';
 
 export const STAGE_TEMPERATURES = {
   intent: 0.3,

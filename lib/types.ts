@@ -1,4 +1,4 @@
-export type ModelId = 'opencode-hy4' | 'opencode-glm-5.3';
+export type ModelId = 'opencode-minimax-m3' | 'opencode-glm-5.3';
 
 export type StageId = 'intent' | 'copy' | 'validate' | 'refine';
 
@@ -16,12 +16,13 @@ export interface ModelConfig {
   readonly timeoutMs: number;
   readonly defaultMaxTokens: number;
   /**
-   * Value to send as `reasoning_effort` for reasoning models.
-   * - 'low' for OpenCode Zen — GLM 5.3 is
+   * Reasoning control sent for reasoning models.
+   * - 'none' → the client sends `reasoning: { enabled: false }` (the toggle
+   *   object). minimax-m3 needs this: it is a toggle-only reasoning model
+   *   whose chain-of-thought comes back INLINE in content when not disabled.
+   * - 'low' → sent as `reasoning_effort: 'low'`. GLM 5.3 is
    *   thinking-only and rejects 'none'; 'low' keeps reasoning overhead minimal.
-   * - 'low' for NVIDIA NIM gateway (lowest valid value — minimizes but does
-   *   not eliminate chain-of-thought)
-   * - undefined for non-reasoning models
+   * - undefined → nothing sent (non-reasoning models)
    */
   readonly reasoningEffort?: 'none' | 'low' | 'medium' | 'high';
   /**
