@@ -1,19 +1,19 @@
 import type { ModelConfig, ModelId } from './types';
 
 export const MODELS: Record<ModelId, ModelConfig> = {
-  'nvidia-gpt-oss-120b': {
-    id: 'nvidia-gpt-oss-120b',
-    name: 'NVIDIA GPT-OSS-120B',
-    description: 'OpenAI GPT-OSS-120B served via NVIDIA NIM (integrate.api.nvidia.com). Low reasoning effort.',
-    baseUrl: 'https://integrate.api.nvidia.com/v1/chat/completions',
-    model: 'openai/gpt-oss-20b',
-    reasoningEffort: 'low',
-    docsUrl: 'https://build.nvidia.com/openai/gpt-oss-120b',
-    timeoutMs: 120_000,
+  'opencode-hy4': {
+    id: 'opencode-hy4',
+    name: 'OpenCode Go — Hy4',
+    description:
+      'Hy4 (tencent/hy4) via opencode.ai/zen/go. Replaced NVIDIA gpt-oss-120b/20b as the default (2026-11-29). hy4 supports only reasoning_effort "none" | "high" — its default (high) exhausts max_tokens on the reasoning channel before any content is emitted, so we send "none": verified against the live gateway with a real prompt (2/2 clean runs, TTFB ~1.5s, full output in ~2.3s).',
+    baseUrl: 'https://opencode.ai/zen/go/v1/chat/completions',
+    model: 'hy4',
+    reasoningEffort: 'none',
+    docsUrl: 'https://opencode.ai/docs/go',
+    // hy4 with reasoning disabled responds in 2-15s — 50s per-call timeout
+    // is comfortable. Full inter-stage cooldowns kept from the NVIDIA setup.
+    timeoutMs: 50_000,
     defaultMaxTokens: 2048,
-    // NVIDIA NIM is flaky + slow (TTFB can be 40-50s for gpt-oss-120b)
-    // → keep the long per-call timeout and full inter-stage cooldowns.
-    // The 3-attempt retry loop handles transient failures on top.
     cooldownMultiplier: 1,
     retryBackoffMultiplier: 1,
   },
@@ -37,7 +37,7 @@ export const MODELS: Record<ModelId, ModelConfig> = {
   },
 };
 
-export const DEFAULT_MODEL: ModelId = 'nvidia-gpt-oss-120b';
+export const DEFAULT_MODEL: ModelId = 'opencode-hy4';
 
 export const STAGE_TEMPERATURES = {
   intent: 0.3,

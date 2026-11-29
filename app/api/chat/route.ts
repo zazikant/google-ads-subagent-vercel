@@ -20,7 +20,7 @@
 import { randomUUID } from 'node:crypto';
 
 interface ChatRequest {
-  model: 'nvidia-gpt-oss-120b' | 'opencode-glm-5.3';
+  model: 'opencode-hy4' | 'opencode-glm-5.3';
   messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>;
   maxTokens?: number;
   temperature?: number;
@@ -36,13 +36,15 @@ interface ProviderConfig {
 }
 
 const PROVIDERS: Record<ChatRequest['model'], ProviderConfig> = {
-  'nvidia-gpt-oss-120b': {
-    baseUrl: 'https://integrate.api.nvidia.com/v1/chat/completions',
-    model: 'openai/gpt-oss-20b',
+  'opencode-hy4': {
+    baseUrl: 'https://opencode.ai/zen/go/v1/chat/completions',
+    model: 'hy4',
     defaultMaxTokens: 2048,
-    // NVIDIA gateway rejects 'none' — valid values: 'low' | 'medium' | 'high'
-    reasoningEffort: 'low',
-    acceptsReasoningNone: false,
+    // hy4 supports only reasoning_effort "none" | "high" (catalog metadata).
+    // Its default (high) exhausts max_tokens on the reasoning channel before
+    // any content is emitted — verified live 2026-11-29. Send "none".
+    reasoningEffort: 'none',
+    acceptsReasoningNone: true,
   },
   'opencode-glm-5.3': {
     baseUrl: 'https://opencode.ai/zen/go/v1/chat/completions',
