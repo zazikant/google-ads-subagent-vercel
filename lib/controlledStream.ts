@@ -40,6 +40,87 @@ function stripThinkBlocks(text: string): string {
     .trim();
 }
 
+const THINK_OPEN = '<think>';
+const THINK_CLOSE = '</think>';
+
+/** Length of the longest suffix of `s` that is a proper prefix of `tag`. */
+function partialTagLen(s: string, tag: string): number {
+  const max = Math.min(tag.length - 1, s.length);
+  for (let i = max; i > 0; i--) {
+    if (s.endsWith(tag.slice(0, i))) return i;
+  }
+  return 0;
+}
+
+/**
+ * Stateful stream filter that removes minimax-m3's inline chain-of-thought
+ * (<think>...</think>) from the token stream AS IT ARRIVES, so live chunks
+ * never show reasoning text. Needed because minimax-m3's
+ * reasoning:{enabled:false} toggle is NOT reliably honored by the gateway
+ * (verified live 2026-11-29: 5/5 probe runs still emitted <think>). Handles
+ * tags split across chunks by holding back a short suffix that could be a
+ * partial tag, and swallows the whitespace between </think> and the answer
+ * even when it arrives in separate chunks. If the stream ends inside an
+ * unterminated <think>, everything held is reasoning and flush() drops it.
+ */
+class ThinkStreamFilter {
+  private buf = '';
+  private inThink = false;
+  /** True right after a </think> close — swallow leading whitespace. */
+  private swallowWs = false;
+
+  constructor(private readonly emit: (text: string) => void) {}
+
+  push(text: string): void {
+    this.buf += text;
+    let out = '';
+    for (;;) {
+      if (!this.inThink) {
+        if (this.swallowWs) {
+          // Model emits "</think>\n\nanswer" — drop the whitespace between
+          // the close tag and the answer, even across chunk boundaries.
+          this.buf = this.buf.replace(/^\s+/, '');
+          if (!this.buf) break;
+          this.swallowWs = false;
+        }
+        const open = this.buf.indexOf(THINK_OPEN);
+        if (open === -1) {
+          const hold = partialTagLen(this.buf, THINK_OPEN);
+          if (hold) {
+            out += this.buf.slice(0, this.buf.length - hold);
+            this.buf = this.buf.slice(this.buf.length - hold);
+          } else {
+            out += this.buf;
+            this.buf = '';
+          }
+          break;
+        }
+        out += this.buf.slice(0, open);
+        this.buf = this.buf.slice(open + THINK_OPEN.length);
+        this.inThink = true;
+      } else {
+        const close = this.buf.indexOf(THINK_CLOSE);
+        if (close === -1) {
+          const hold = partialTagLen(this.buf, THINK_CLOSE);
+          this.buf = hold ? this.buf.slice(this.buf.length - hold) : '';
+          break;
+        }
+        this.buf = this.buf.slice(close + THINK_CLOSE.length);
+        this.inThink = false;
+        this.swallowWs = true;
+      }
+    }
+    if (out) this.emit(out);
+  }
+
+  /** Call when the upstream stream ends. Returns final visible text ("" if all reasoning). */
+  flush(): string {
+    const rest = this.inThink || this.swallowWs ? '' : this.buf;
+    this.buf = '';
+    return rest;
+  }
+}
+
 /**
  * Generate a UUID via Web Crypto. The /api/chat-stream route runs on the
  * Edge Runtime, which cannot import 'node:crypto'. `crypto.randomUUID()` is
@@ -192,6 +273,16 @@ async function streamOnce(
   let sawDone = false;
   let finishReason: string | null = null;
 
+  // Filter minimax-m3's inline <think> chain-of-thought out of the LIVE
+  // chunk stream — its reasoning:{enabled:false} toggle is NOT reliably
+  // honored by the gateway (5/5 follow-up probe runs still emitted
+  // <think>), so without this the raw reasoning would stream into the UI
+  // and pollute the accumulated content on every call.
+  const thinkFilter = new ThinkStreamFilter((clean) => {
+    content += clean;
+    onChunk?.(clean, false);
+  });
+
   while (true) {
     const { done, value } = await reader.read();
     if (done) break;
@@ -206,6 +297,12 @@ async function streamOnce(
       const data = line.slice(5).trim();
       if (data === '[DONE]') {
         sawDone = true;
+        // Flush the think filter first (returns any held-back visible text).
+        const tail = thinkFilter.flush();
+        if (tail) {
+          content += tail;
+          onChunk?.(tail, false);
+        }
         // Reasoning-as-content fallback: if the model returned only
         // reasoning_content (no content), surface it as content instead
         // of returning empty.
@@ -221,8 +318,9 @@ async function streamOnce(
         const delta = choice?.delta;
         if (delta) {
           if (typeof delta.content === 'string' && delta.content) {
-            content += delta.content;
-            onChunk?.(delta.content, false);
+            // Route through the think filter — clean text is accumulated
+            // and emitted by its callback.
+            thinkFilter.push(delta.content);
           }
           if (typeof delta.reasoning_content === 'string' && delta.reasoning_content) {
             reasoning += delta.reasoning_content;
@@ -240,8 +338,14 @@ async function streamOnce(
       }
     }
   }
-  // Stream ended without an explicit [DONE]. Apply the same reasoning
-  // fallback in case the model finished on a reasoning-only flush.
+  // Stream ended without an explicit [DONE]. Flush the think filter, then
+  // apply the same reasoning fallback in case the model finished on a
+  // reasoning-only flush.
+  const tail = thinkFilter.flush();
+  if (tail) {
+    content += tail;
+    onChunk?.(tail, false);
+  }
   if (!content && reasoning) {
     content = reasoning;
     onChunk?.(reasoning, false);
