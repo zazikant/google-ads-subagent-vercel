@@ -20,7 +20,7 @@
 import { randomUUID } from 'node:crypto';
 
 interface ChatRequest {
-  model: 'opencode-minimax-m3' | 'opencode-glm-5.3';
+  model: 'opencode-hy4' | 'opencode-glm-5.3';
   messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>;
   maxTokens?: number;
   temperature?: number;
@@ -36,16 +36,14 @@ interface ProviderConfig {
 }
 
 const PROVIDERS: Record<ChatRequest['model'], ProviderConfig> = {
-  'opencode-minimax-m3': {
+  'opencode-hy4': {
     baseUrl: 'https://opencode.ai/zen/go/v1/chat/completions',
-    model: 'minimax-m3',
+    model: 'hy4',
     defaultMaxTokens: 2048,
-    // minimax-m3 is a reasoning model with a TOGGLE (catalog metadata:
-    // reasoning {toggle:true}, no effort levels). Its chain-of-thought
-    // comes back INLINE in content wrapped in <think>...</think> when not
-    // disabled (verified live 2026-11-29) — the gateway ignores
-    // reasoning_effort for it. reasoning:{enabled:false} turns the toggle
-    // off: clean output in ~1-3s.
+    // hy4 is an EFFORT-based reasoning model (catalog metadata:
+    // reasoning {effort: ["none","high"]}, no toggle).
+    // reasoning_effort:'none' disables chain-of-thought at the API level:
+    // clean output in ~1-3s, full budget in content.
     reasoningEffort: 'none',
     acceptsReasoningNone: true,
   },
@@ -117,10 +115,10 @@ export async function POST(req: Request): Promise<Response> {
     stream: false,
   };
   if (config.reasoningEffort === 'none') {
-    // 'none' = reasoning-disabled toggle models (minimax-m3): send the
-    // reasoning object — the gateway ignores reasoning_effort for it, and
-    // its chain-of-thought would otherwise come back INLINE in content.
-    upstreamBody.reasoning = { enabled: false };
+    // 'none' = reasoning-off models (hy4): send the flat effort param —
+    // hy4's catalog effort levels are ["none","high"], so 'none' disables
+    // chain-of-thought at the API level (GLM-parity speed).
+    upstreamBody.reasoning_effort = 'none';
   } else if (config.reasoningEffort) {
     upstreamBody.reasoning_effort = config.reasoningEffort;
   }

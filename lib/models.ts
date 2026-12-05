@@ -1,16 +1,16 @@
 import type { ModelConfig, ModelId } from './types';
 
 export const MODELS: Record<ModelId, ModelConfig> = {
-  'opencode-minimax-m3': {
-    id: 'opencode-minimax-m3',
-    name: 'OpenCode Go — MiniMax M3',
+  'opencode-hy4': {
+    id: 'opencode-hy4',
+    name: 'OpenCode Go — Hy4',
     description:
-      'MiniMax M3 (minimax/MiniMax-M3) via opencode.ai/zen/go. Replaced NVIDIA gpt-oss-120b/20b (2026-11-29) and then Hy4 (2026-11-29) as the default. minimax-m3 is a reasoning model with a TOGGLE (catalog: reasoning {toggle:true}, no effort levels) — its chain-of-thought comes back INLINE in content wrapped in <think>...</think> when not disabled (no separate reasoning channel). reasoning:{enabled:false} turns the toggle off: verified against the live gateway (2/2 clean runs, 0.8-3s total, no think block); the streaming client also strips stray <think> blocks defensively.',
+      'Hy4 (tencent/hy4) via opencode.ai/zen/go. Replaced NVIDIA gpt-oss-120b/20b (2026-11-29), then Hy4-preview, then Hy4 (2026-11-29) as the default. Effort-based reasoning model (catalog: reasoning {effort: ["none","high"]}, no toggle) — the client sends reasoning_effort:"none" so chain-of-thought is disabled at the API level and the full budget lands in content (GLM-parity speed). Residual reasoning arrives on the separate reasoning_content channel; the streaming client also strips stray <think> blocks defensively.',
     baseUrl: 'https://opencode.ai/zen/go/v1/chat/completions',
-    model: 'minimax-m3',
+    model: 'hy4',
     reasoningEffort: 'none',
     docsUrl: 'https://opencode.ai/docs/go',
-    // minimax-m3 with reasoning disabled responds in ~1-3s — 50s per-call
+    // hy4 with reasoning_effort 'none' responds in ~1-3s — 50s per-call
     // timeout is comfortable. Full inter-stage cooldowns kept from the
     // NVIDIA setup.
     timeoutMs: 50_000,
@@ -38,7 +38,7 @@ export const MODELS: Record<ModelId, ModelConfig> = {
   },
 };
 
-export const DEFAULT_MODEL: ModelId = 'opencode-minimax-m3';
+export const DEFAULT_MODEL: ModelId = 'opencode-hy4';
 
 export const STAGE_TEMPERATURES = {
   intent: 0.3,

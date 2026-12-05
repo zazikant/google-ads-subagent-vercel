@@ -1,4 +1,4 @@
-export type ModelId = 'opencode-minimax-m3' | 'opencode-glm-5.3';
+export type ModelId = 'opencode-hy4' | 'opencode-glm-5.3';
 
 export type StageId = 'intent' | 'copy' | 'validate' | 'refine';
 
@@ -17,9 +17,9 @@ export interface ModelConfig {
   readonly defaultMaxTokens: number;
   /**
    * Reasoning control sent for reasoning models.
-   * - 'none' → the client sends `reasoning: { enabled: false }` (the toggle
-   *   object). minimax-m3 needs this: it is a toggle-only reasoning model
-   *   whose chain-of-thought comes back INLINE in content when not disabled.
+   * - 'none' → sent as `reasoning_effort: 'none'`. hy4 needs this: its
+   *   catalog effort levels are ["none","high"] (no toggle), so 'none'
+   *   disables chain-of-thought at the API level.
    * - 'low' → sent as `reasoning_effort: 'low'`. GLM 5.3 is
    *   thinking-only and rejects 'none'; 'low' keeps reasoning overhead minimal.
    * - undefined → nothing sent (non-reasoning models)

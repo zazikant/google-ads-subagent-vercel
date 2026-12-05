@@ -22,13 +22,12 @@ import { MODELS } from './models';
 import type { ChatMessage, ModelId } from './types';
 
 /**
- * Strip MiniMax-style inline chain-of-thought from model content.
- * minimax-m3 emits its reasoning INLINE in `content` wrapped in
- * <think>...</think> when reasoning is not disabled (verified live
- * 2026-11-29 — no separate reasoning_content channel). With
- * `reasoning: { enabled: false }` the gateway suppresses the block, but
- * we strip defensively so a stray block (param ignored by an upstream
- * path, model quirk) never reaches pipeline output. An unclosed <think>
+ * Strip inline chain-of-thought from model content.
+ * hy4 (like GLM) emits any residual reasoning on the separate
+ * reasoning_content channel, and reasoning_effort:'none' disables
+ * chain-of-thought at the API level — so <think> blocks should never
+ * appear. We strip defensively so a stray block (upstream quirk, model
+ * change) never reaches pipeline output. An unclosed <think>
  * (truncated mid-reasoning) yields "" — callers treat that as an empty
  * round / empty content.
  */
@@ -53,11 +52,11 @@ function partialTagLen(s: string, tag: string): number {
 }
 
 /**
- * Stateful stream filter that removes minimax-m3's inline chain-of-thought
+ * Stateful stream filter that removes inline chain-of-thought
  * (<think>...</think>) from the token stream AS IT ARRIVES, so live chunks
- * never show reasoning text. Needed because minimax-m3's
- * reasoning:{enabled:false} toggle is NOT reliably honored by the gateway
- * (verified live 2026-11-29: 5/5 probe runs still emitted <think>). Handles
+ * never show reasoning text. Defensive hygiene — hy4 (like GLM) emits its
+ * reasoning on the separate reasoning_content channel, so the filter is a
+ * no-op for it; kept so a stray block can never leak. Handles
  * tags split across chunks by holding back a short suffix that could be a
  * partial tag, and swallows the whitespace between </think> and the answer
  * even when it arrives in separate chunks. If the stream ends inside an
@@ -273,11 +272,10 @@ async function streamOnce(
   let sawDone = false;
   let finishReason: string | null = null;
 
-  // Filter minimax-m3's inline <think> chain-of-thought out of the LIVE
-  // chunk stream — its reasoning:{enabled:false} toggle is NOT reliably
-  // honored by the gateway (5/5 follow-up probe runs still emitted
-  // <think>), so without this the raw reasoning would stream into the UI
-  // and pollute the accumulated content on every call.
+  // Filter any inline <think> chain-of-thought out of the LIVE chunk
+  // stream — defensive hygiene. hy4/GLM emit reasoning on the separate
+  // reasoning_content channel; a stray inline block must never leak into
+  // the UI or pollute the accumulated content on every call.
   const thinkFilter = new ThinkStreamFilter((clean) => {
     content += clean;
     onChunk?.(clean, false);
@@ -439,11 +437,12 @@ export async function chatCompletionControlled(
             messages: roundMessages,
             max_tokens: opts.maxTokens ?? config.defaultMaxTokens,
             temperature: opts.temperature ?? 0.3,
-            // reasoningEffort 'none' = reasoning-disabled toggle models
-            // (minimax-m3): send the reasoning object — the gateway ignores
-            // reasoning_effort for it. GLM 5.3 ('low') keeps the flat param.
+            // reasoningEffort 'none' = reasoning-off models (hy4): send
+            // the flat effort param — hy4's catalog effort levels are
+            // ["none","high"], so 'none' disables chain-of-thought at the
+            // API level. GLM 5.3 ('low') keeps the flat param as well.
             ...(config.reasoningEffort === 'none'
-              ? { reasoning: { enabled: false } }
+              ? { reasoning_effort: 'none' }
               : config.reasoningEffort
                 ? { reasoning_effort: config.reasoningEffort }
                 : {}),
@@ -509,10 +508,9 @@ export async function chatCompletionControlled(
 
     // Reasoning-as-content fallback: if the model returned only
     // reasoning_content (no content), surface it as content.
-    // Strip inline <think> blocks first: minimax-m3 emits its
-    // chain-of-thought INSIDE content when reasoning is not disabled
-    // (verified live 2026-11-29) — the visible content is what we keep
-    // and resume from in continuation rounds.
+    // Strip any stray inline <think> blocks first, defensively — the
+    // visible content is what we keep and resume from in continuation
+    // rounds.
     let roundContent = stripThinkBlocks(roundResult.content);
     const roundReasoning = roundResult.reasoning;
     if (!roundContent && roundReasoning) {
