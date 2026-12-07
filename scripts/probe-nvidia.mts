@@ -8,8 +8,8 @@ if (!KEY) {
 }
 
 const candidates = [
-  'openai/gpt-oss-20b',
-  'openai/gpt-oss-20b',
+  'nvidia/nemotron-3-ultra-550b-a55b',
+  'nvidia/nemotron-3-ultra-550b-a55b',
   'meta/llama-3.1-70b-instruct',
   'meta/llama-3.1-8b-instruct',
   'meta/llama-3.3-70b-instruct',

@@ -13,8 +13,8 @@ Pick one in the config bar:
 
 | Model | Provider | Reasoning | Timeout |
 | --- | --- | --- | --- |
-| `openai/gpt-oss-120b` | NVIDIA NIM (`integrate.api.nvidia.com`) | `low` | 120s |
-| `glm-5.1` | OpenCode Zen (`opencode.ai/zen/go`) | `none` (disabled) | 50s |
+| `nvidia/nemotron-3-ultra-550b-a55b` | NVIDIA NIM (`integrate.api.nvidia.com`) | `low` | 120s |
+| `glm-5.3` | OpenCode Zen (`opencode.ai/zen/go`) | `low` | 25s |
 
 Reasoning-effort values are provider-specific: NVIDIA's gateway only
 accepts `low | medium | high`; OpenCode Zen accepts `none` to fully

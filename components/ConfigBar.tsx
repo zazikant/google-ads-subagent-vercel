@@ -68,7 +68,7 @@ export function ConfigBar({
             value={apiKeyDraft}
             onChange={(e) => onApiKeyDraftChange(e.target.value)}
             onKeyDown={onApiKeyKeyDown}
-            placeholder={modelId === 'nvidia-gpt-oss-120b' ? 'nvapi-...' : 'sk-...'}
+            placeholder={modelId === 'nvidia-nemotron-ultra' ? 'nvapi-...' : 'sk-...'}
             className="config-input"
             autoComplete="off"
             spellCheck={false}

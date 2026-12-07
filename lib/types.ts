@@ -1,4 +1,4 @@
-export type ModelId = 'nvidia-gpt-oss-120b' | 'opencode-glm-5.3';
+export type ModelId = 'nvidia-nemotron-ultra' | 'opencode-glm-5.3';
 
 export type StageId = 'intent' | 'copy' | 'validate' | 'refine';
 

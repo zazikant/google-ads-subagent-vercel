@@ -14,7 +14,7 @@ interface TestResult {
 }
 
 async function testProvider(
-  provider: 'nvidia-gpt-oss-120b' | 'opencode-glm-5.3',
+  provider: 'nvidia-nemotron-ultra' | 'opencode-glm-5.3',
   apiKey: string,
 ): Promise<TestResult> {
   const start = Date.now();
@@ -59,7 +59,7 @@ if (!nvidiaKey && !opencodeKey) {
 }
 
 const results: TestResult[] = [];
-if (nvidiaKey) results.push(await testProvider('nvidia-gpt-oss-120b', nvidiaKey));
+if (nvidiaKey) results.push(await testProvider('nvidia-nemotron-ultra', nvidiaKey));
 if (opencodeKey) results.push(await testProvider('opencode-glm-5.3', opencodeKey));
 
 console.log('\n=== Live API integration test ===\n');

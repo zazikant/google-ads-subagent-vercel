@@ -1,19 +1,23 @@
 import type { ModelConfig, ModelId } from './types';
 
 export const MODELS: Record<ModelId, ModelConfig> = {
-  'nvidia-gpt-oss-120b': {
-    id: 'nvidia-gpt-oss-120b',
-    name: 'NVIDIA GPT-OSS-120B',
-    description: 'OpenAI GPT-OSS-120B served via NVIDIA NIM (integrate.api.nvidia.com). Low reasoning effort.',
+  'nvidia-nemotron-ultra': {
+    id: 'nvidia-nemotron-ultra',
+    name: 'NVIDIA Nemotron Ultra 550B',
+    description: 'NVIDIA Nemotron-3-Ultra-550B (MoE, 55B active) served via NVIDIA NIM (integrate.api.nvidia.com). Reasoning model — always sends reasoning_effort low to keep TTFB ~4s.',
     baseUrl: 'https://integrate.api.nvidia.com/v1/chat/completions',
-    model: 'openai/gpt-oss-20b',
+    model: 'nvidia/nemotron-3-ultra-550b-a55b',
     reasoningEffort: 'low',
-    docsUrl: 'https://build.nvidia.com/openai/gpt-oss-120b',
+    docsUrl: 'https://build.nvidia.com/nvidia/nemotron-3-ultra-550b-a55b',
     timeoutMs: 120_000,
-    defaultMaxTokens: 2048,
-    // NVIDIA NIM is flaky + slow (TTFB can be 40-50s for gpt-oss-120b)
-    // → keep the long per-call timeout and full inter-stage cooldowns.
-    // The 3-attempt retry loop handles transient failures on top.
+    // Nemotron-3's known failure mode: with a small max_tokens it can spend
+    // the entire budget on reasoning_content and return empty content.
+    // 8192 (tradingview-notes-app-nvidia NVIDIA_DEFAULT_MAX_TOKENS) leaves
+    // room for both the reasoning trail and the actual answer.
+    defaultMaxTokens: 8192,
+    // NVIDIA NIM can be slow for long generations (TTFB ~4s with reasoning
+    // effort low) → keep the long per-call timeout and full inter-stage
+    // cooldowns. The 3-attempt retry loop handles transient failures on top.
     cooldownMultiplier: 1,
     retryBackoffMultiplier: 1,
   },
@@ -37,7 +41,7 @@ export const MODELS: Record<ModelId, ModelConfig> = {
   },
 };
 
-export const DEFAULT_MODEL: ModelId = 'nvidia-gpt-oss-120b';
+export const DEFAULT_MODEL: ModelId = 'nvidia-nemotron-ultra';
 
 export const STAGE_TEMPERATURES = {
   intent: 0.3,

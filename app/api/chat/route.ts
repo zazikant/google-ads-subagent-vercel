@@ -20,7 +20,7 @@
 import { randomUUID } from 'node:crypto';
 
 interface ChatRequest {
-  model: 'nvidia-gpt-oss-120b' | 'opencode-glm-5.3';
+  model: 'nvidia-nemotron-ultra' | 'opencode-glm-5.3';
   messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>;
   maxTokens?: number;
   temperature?: number;
@@ -36,10 +36,10 @@ interface ProviderConfig {
 }
 
 const PROVIDERS: Record<ChatRequest['model'], ProviderConfig> = {
-  'nvidia-gpt-oss-120b': {
+  'nvidia-nemotron-ultra': {
     baseUrl: 'https://integrate.api.nvidia.com/v1/chat/completions',
-    model: 'openai/gpt-oss-20b',
-    defaultMaxTokens: 2048,
+    model: 'nvidia/nemotron-3-ultra-550b-a55b',
+    defaultMaxTokens: 8192,
     // NVIDIA gateway rejects 'none' — valid values: 'low' | 'medium' | 'high'
     reasoningEffort: 'low',
     acceptsReasoningNone: false,
