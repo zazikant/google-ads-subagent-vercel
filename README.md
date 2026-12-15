@@ -13,12 +13,14 @@ Pick one in the config bar:
 
 | Model | Provider | Reasoning | Timeout |
 | --- | --- | --- | --- |
-| `hy4` | Tencent Hy4 via OpenCode Go (`opencode.ai/zen/go/v1`) | `none` | 120s |
+| `minimax-m3` | MiniMax M3 via OpenCode Go (`opencode.ai/zen/go/v1`) | `none` | 120s |
 | `glm-5.3` | OpenCode Zen (`opencode.ai/zen/go`) | `low` | 25s |
 
-Reasoning-effort values are per-model: hy4's gateway spec only accepts
-`none | high` (we send `none` — fastest TTFB, no chain-of-thought billed);
-GLM 5.3 rejects `none`, so it sends `low`. Both are set per-model in
+Reasoning-effort values are per-model: minimax-m3 accepts `none | low | high`
+(verified live — we send `none` — fastest TTFB); when streaming, the model
+still emits its reasoning INLINE via `delta.content` inside `<think>…</think>`
+tags, which `lib/controlledStream.ts` strips before the JSON parser or the UI
+sees it. GLM 5.3 rejects `none`, so it sends `low`. Both are set per-model in
 `lib/models.ts`.
 
 Your API key is stored only in `localStorage`; the app makes calls
@@ -96,12 +98,12 @@ and
   (1 token ≈ 4 chars Latin / 2 chars CJK), clamped per-stage.
 - **Robust JSON parser** — strips code fences, extracts balanced
   brackets, fixes trailing commas, falls back to greedy regex.
-- **Per-model reasoning effort** — hy4 accepts only `none | high` (we send
-  `none`, disabling CoT entirely — fast and cheap); GLM 5.3 rejects `none`,
+- **Per-model reasoning effort** — minimax-m3 accepts `none | low | high`
+  (verified live — we send `none` for fast calls); GLM 5.3 rejects `none`,
   so it sends `low` to minimize the budget spent on character-counting CoT.
 - **User-friendly errors** — 401/403/404/429/5xx each map to a specific
   message instead of dumping the raw body.
-- **Per-model timeout** — Hy4: 120s (matches `ax-translator`'s transport);
+- **Per-model timeout** — MiniMax M3: 120s (matches `ax-translator`'s transport);
   GLM 5.3: 25s.
 - **AbortController plumbing** — user can cancel mid-run, and every fetch
   has a model-specific timeout.

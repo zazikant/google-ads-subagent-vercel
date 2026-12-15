@@ -68,7 +68,7 @@ export function ConfigBar({
             value={apiKeyDraft}
             onChange={(e) => onApiKeyDraftChange(e.target.value)}
             onKeyDown={onApiKeyKeyDown}
-            placeholder={modelId === 'hy4' ? 'oc_sk-...' : 'sk-...'}
+            placeholder={modelId === 'minimax-m3' ? 'oc_sk-...' : 'sk-...'}
             className="config-input"
             autoComplete="off"
             spellCheck={false}

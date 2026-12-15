@@ -1,4 +1,4 @@
-export type ModelId = 'hy4' | 'opencode-glm-5.3';
+export type ModelId = 'minimax-m3' | 'opencode-glm-5.3';
 
 export type StageId = 'intent' | 'copy' | 'validate' | 'refine';
 
@@ -17,8 +17,10 @@ export interface ModelConfig {
   readonly defaultMaxTokens: number;
   /**
    * Value to send as `reasoning_effort` for reasoning models.
-   * - 'none' for Tencent Hy4 — the gateway spec allows only 'none' | 'high';
-   *   'none' keeps calls fast and cheap (no chain-of-thought billed).
+   * - 'none' for MiniMax M3 — the gateway accepts 'none' | 'low' | 'high'
+   *   (verified live); 'none' keeps calls fast. NOTE: when streaming, the
+   *   model still emits its reasoning INLINE via delta.content inside
+   *   <think>...</think> tags — controlledStream.ts strips those blocks.
    * - 'low' for OpenCode Zen — GLM 5.3 is
    *   thinking-only and rejects 'none'; 'low' keeps reasoning overhead minimal.
    * - undefined for non-reasoning models

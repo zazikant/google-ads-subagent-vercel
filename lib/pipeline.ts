@@ -70,7 +70,7 @@ export const COOLDOWN_HARD_CAP_SEC = 30;
 const RATE_LIMIT_RE = /rate.?limit|429|too many requests/i;
 
 function adaptiveCooldownSec(
-  modelId: 'hy4' | 'opencode-glm-5.3',
+  modelId: 'minimax-m3' | 'opencode-glm-5.3',
   succeeded: boolean,
   retried: boolean,
   lastErrorMsg = '',

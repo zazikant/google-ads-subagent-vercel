@@ -1,17 +1,16 @@
 import type { ModelConfig, ModelId } from './types';
 
 export const MODELS: Record<ModelId, ModelConfig> = {
-  hy4: {
-    id: 'hy4',
-    name: 'Tencent Hy4',
-    description: 'Tencent Hunyuan Hy4 flagship (model id "hy4") via the OpenCode Go gateway (opencode.ai/zen/go/v1). 1M-token context, up to 64K output tokens per call. reasoning_effort "none" (the gateway spec allows only "none" | "high") keeps TTFB low with no chain-of-thought billed.',
+  'minimax-m3': {
+    id: 'minimax-m3',
+    name: 'MiniMax M3',
+    description: 'MiniMax M3 (model id "minimax-m3") via the OpenCode Go gateway (opencode.ai/zen/go/v1). Verified live (2026-12-15): accepts reasoning_effort "none" | "low" | "high"; streams its chain-of-thought INLINE via delta.content inside <think>...</think> tags — reasoning_content is never sent, so controlledStream.ts strips the think blocks from the stream. reasoning_effort "none" keeps TTFB low.',
     baseUrl: 'https://opencode.ai/zen/go/v1/chat/completions',
-    model: 'hy4',
+    model: 'minimax-m3',
     reasoningEffort: 'none',
     docsUrl: 'https://opencode.ai/docs/go',
     timeoutMs: 120_000,
-    // hy4 accepts up to 64K output tokens per call (gateway spec), so 8192
-    // is a comfort budget for ad copy + validation JSON rather than a
+    // 8192 is a comfort budget for ad copy + validation JSON rather than a
     // truncation guard. The auto-continue loop covers longer outputs.
     defaultMaxTokens: 8192,
     // Flagship tier can be slower under burst traffic → keep the long
@@ -40,7 +39,7 @@ export const MODELS: Record<ModelId, ModelConfig> = {
   },
 };
 
-export const DEFAULT_MODEL: ModelId = 'hy4';
+export const DEFAULT_MODEL: ModelId = 'minimax-m3';
 
 export const STAGE_TEMPERATURES = {
   intent: 0.3,

@@ -23,7 +23,7 @@ import { MODELS } from '@/lib/models';
  *   handling — a single transient error or 429 makes the whole ads pipeline
  *   fail. This route:
  *     - Sets stream:true upstream so users see live tokens (no "frozen" UI)
- *     - Per-call AbortController timeout tuned per provider (120s hy4,
+ *     - Per-call AbortController timeout tuned per provider (120s MiniMax M3,
  *       25s GLM 5.3 — see lib/models.ts)
  *     - Up to 3 attempts with exponential backoff (500ms, 1s, 2s)
  *     - 429 rate-limit aware: 5s / 15s / 30s backoff, Retry-After honoured
@@ -36,7 +36,7 @@ import { MODELS } from '@/lib/models';
  *       between the original call and continuation(s). Capped at 3 rounds.
  *
  * Edge runtime: required for streaming + long-lived requests on Vercel.
- * maxDuration 120s matches the hy4 timeout (slowest provider).
+ * maxDuration 120s matches the MiniMax M3 timeout (slowest provider).
  */
 export const runtime = 'edge';
 export const dynamic = 'force-dynamic';

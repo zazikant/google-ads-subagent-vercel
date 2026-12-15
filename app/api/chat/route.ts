@@ -9,7 +9,7 @@
  * request and is forwarded upstream as-is. Nothing is stored.
  *
  * Implements the EXACT request shape used by:
- *   - ax-translator/src/lib/hy4-client.ts           (Hy4, 120s timeout, reasoning_effort='none')
+ *   - ax-translator/src/lib/minimax-m3-client.ts   (MiniMax M3, 120s timeout, reasoning_effort='none')
  *   - ax-opencode-translator/src/lib/llm-client.ts  (OpenCode, 50s, reasoning_effort="low")
  *
  * OpenCode gateway additionally requires `x-opencode-session` for routing
@@ -20,7 +20,7 @@
 import { randomUUID } from 'node:crypto';
 
 interface ChatRequest {
-  model: 'hy4' | 'opencode-glm-5.3';
+  model: 'minimax-m3' | 'opencode-glm-5.3';
   messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>;
   maxTokens?: number;
   temperature?: number;
@@ -35,12 +35,17 @@ interface ProviderConfig {
 }
 
 const PROVIDERS: Record<ChatRequest['model'], ProviderConfig> = {
-  hy4: {
+  'minimax-m3': {
     baseUrl: 'https://opencode.ai/zen/go/v1/chat/completions',
-    model: 'hy4',
+    model: 'minimax-m3',
     defaultMaxTokens: 8192,
-    // hy4 gateway spec: only 'none' | 'high'. 'none' keeps TTFB fast with
-    // no chain-of-thought billed.
+    // minimax-m3 accepts 'none' | 'low' | 'high' (verified live). 'none'
+    // keeps TTFB fast. NOTE: when streaming, the model still emits its
+    // reasoning INLINE via delta.content inside <think>...</think> tags —
+    // lib/controlledStream.ts strips those blocks (this non-stream route's
+    // responses are clean: the gateway suppresses think tags when
+    // stream:false with 'high'... with 'none' the client's JSON parser
+    // tolerates preamble; see lib/jsonParser.ts).
     reasoningEffort: 'none',
   },
   'opencode-glm-5.3': {

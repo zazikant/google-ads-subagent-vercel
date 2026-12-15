@@ -68,6 +68,32 @@ function log(opts: ControlledStreamOptions, msg: string): void {
   opts.onLog?.(line);
 }
 
+// ─── Inline think-tag stripping (minimax-m3) ────────────────────────────────
+// Verified live on the OpenCode Go gateway (2026-12-15): minimax-m3 streams
+// its chain-of-thought INLINE via delta.content, wrapped in <think>...</think>
+// tags — regardless of reasoning_effort — and never sends reasoning_content.
+// Complete blocks are removed; while a block is still open, everything from
+// its <think> marker onward is withheld; a trailing partial marker
+// (e.g. "<thi", split across chunk boundaries) is held back until complete.
+function stripThinkBlocks(raw: string): string {
+  return raw
+    .replace(/<think>[\s\S]*?<\/think>/g, '')
+    .replace(/<think>[\s\S]*$/, '');
+}
+
+// Length of the think-free prefix that is SAFE to stream right now —
+// open blocks and partial trailing markers are withheld until resolved.
+function visiblePrefixLen(raw: string): number {
+  let end = raw.length;
+  const tailStart = Math.max(0, raw.length - 7);
+  const ltIdx = raw.lastIndexOf('<', raw.length - 1);
+  if (ltIdx >= tailStart) {
+    const frag = raw.slice(ltIdx);
+    if (frag.length < 7 && '<think>'.startsWith(frag)) end = ltIdx;
+  }
+  return stripThinkBlocks(raw.slice(0, end)).length;
+}
+
 /**
  * Decide whether an error is worth a retry.
  * Same set as rag-document-assistant's isRetryableError, plus 429.
@@ -112,7 +138,11 @@ async function streamOnce(
   signal: AbortSignal,
   onChunk?: (text: string, reasoning: boolean) => void,
 ): Promise<{
+  /** Think-free content — what callers and the UI see. */
   content: string;
+  /** RAW gateway content including <think> blocks — used as the assistant
+   *  continuation message so an auto-continue resumed mid-think stays coherent. */
+  rawContent: string;
   reasoning: string;
   ttfbMs: number | null;
   sawDone: boolean;
@@ -169,7 +199,10 @@ async function streamOnce(
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let buffer = '';
+  // RAW gateway content — includes <think> blocks; used for continuation.
   let content = '';
+  // How many chars of the think-free text have already been streamed out.
+  let emittedLen = 0;
   let reasoning = '';
   let ttfbMs: number | null = null;
   let sawDone = false;
@@ -191,12 +224,20 @@ async function streamOnce(
         sawDone = true;
         // Reasoning-as-content fallback: if the model returned only
         // reasoning_content (no content), surface it as content instead
-        // of returning empty.
+        // of returning empty. (minimax-m3 never sends reasoning_content —
+        // verified live — so this is a safety net for gateway changes.)
         if (!content && reasoning) {
           content = reasoning;
-          onChunk?.(reasoning, false);
+          onChunk?.(stripThinkBlocks(reasoning), false);
         }
-        return { content, reasoning, ttfbMs, sawDone, finishReason };
+        return {
+          content: stripThinkBlocks(content),
+          rawContent: content,
+          reasoning,
+          ttfbMs,
+          sawDone,
+          finishReason,
+        };
       }
       try {
         const json = JSON.parse(data);
@@ -205,7 +246,13 @@ async function streamOnce(
         if (delta) {
           if (typeof delta.content === 'string' && delta.content) {
             content += delta.content;
-            onChunk?.(delta.content, false);
+            // Stream only think-free text: emit the newly-safe portion of
+            // the stripped string (open blocks + partial markers withheld).
+            const safeLen = visiblePrefixLen(content);
+            if (safeLen > emittedLen) {
+              onChunk?.(stripThinkBlocks(content).slice(emittedLen, safeLen), false);
+              emittedLen = safeLen;
+            }
           }
           if (typeof delta.reasoning_content === 'string' && delta.reasoning_content) {
             reasoning += delta.reasoning_content;
@@ -227,9 +274,16 @@ async function streamOnce(
   // fallback in case the model finished on a reasoning-only flush.
   if (!content && reasoning) {
     content = reasoning;
-    onChunk?.(reasoning, false);
+    onChunk?.(stripThinkBlocks(reasoning), false);
   }
-  return { content, reasoning, ttfbMs, sawDone, finishReason };
+  return {
+    content: stripThinkBlocks(content),
+    rawContent: content,
+    reasoning,
+    ttfbMs,
+    sawDone,
+    finishReason,
+  };
 }
 
 // Generic continuation prompt used when the model returns finish_reason:'length'.
@@ -292,7 +346,7 @@ export async function chatCompletionControlled(
 
   // Loop: original call (round 0) + up to maxContinuations continuation rounds.
   for (let round = 0; round <= maxContinuations; round++) {
-    let roundResult: { content: string; reasoning: string; ttfbMs: number | null; sawDone: boolean; finishReason: string | null } | null = null;
+    let roundResult: { content: string; rawContent: string; reasoning: string; ttfbMs: number | null; sawDone: boolean; finishReason: string | null } | null = null;
 
     // ─── Per-round retry loop (handles transient errors) ───────────
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
@@ -411,10 +465,12 @@ export async function chatCompletionControlled(
     continuations++;
     log(opts, `continue  round=${round + 1}/${maxContinuations} — model hit max_tokens, resuming from char ${fullContent.length}`);
 
-    // Build the next round's messages: original + assistant's partial + continue prompt.
+    // Build the next round's messages: original + assistant's partial +
+    // continue prompt. The assistant partial is the RAW text (think blocks
+    // included) so the model resumes coherently even if cut mid-think.
     roundMessages = [
       ...opts.messages,
-      { role: 'assistant' as const, content: roundContent },
+      { role: 'assistant' as const, content: roundResult.rawContent },
       { role: 'user' as const, content: CONTINUE_USER_PROMPT },
     ];
   }
