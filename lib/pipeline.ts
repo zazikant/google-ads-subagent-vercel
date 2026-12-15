@@ -58,9 +58,9 @@ interface ErrorEntry {
 }
 
 // ─── Inter-stage cooldown (streaming infra, kept) ──────────────────
-// NVIDIA's rate-limit window needs time to reset between back-to-back
+// The gateway's rate-limit window needs time to reset between back-to-back
 // LLM calls in the same pipeline. Adaptive based on whether the previous
-// stage had to retry. Model-aware via cooldownMultiplier (OpenCode Zen = 0).
+// stage had to retry. Model-aware via cooldownMultiplier (GLM 5.3 = 0).
 export const COOLDOWN_FIRST_SUCCESS_SEC = 3;
 export const COOLDOWN_RETRY_SUCCESS_SEC = 10;
 export const COOLDOWN_FAILED_SEC = 20;
@@ -70,7 +70,7 @@ export const COOLDOWN_HARD_CAP_SEC = 30;
 const RATE_LIMIT_RE = /rate.?limit|429|too many requests/i;
 
 function adaptiveCooldownSec(
-  modelId: 'nvidia-nemotron-ultra' | 'opencode-glm-5.3',
+  modelId: 'hy4' | 'opencode-glm-5.3',
   succeeded: boolean,
   retried: boolean,
   lastErrorMsg = '',

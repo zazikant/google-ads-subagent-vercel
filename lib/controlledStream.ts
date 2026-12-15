@@ -1,9 +1,10 @@
 /**
  * Server-side controlled streaming client.
  *
- * Ports the ax-translator / rag-document-assistant `nvidiaChatStreamControlled`
- * pattern, generalized for any OpenAI-compatible provider (NVIDIA NIM or
- * OpenCode Zen). Used by /api/chat-stream in the Edge runtime.
+ * Ports the ax-translator / rag-document-assistant controlled-stream
+ * pattern, generalized for any OpenAI-compatible provider (both current
+ * models run through the OpenCode Zen Go gateway). Used by /api/chat-stream
+ * in the Edge runtime.
  *
  * Guarantees (ax-translator pattern):
  *   - Raw fetch + manual SSE reader (no SDK) for maximum control
@@ -127,9 +128,9 @@ async function streamOnce(
   finishReason: string | null;
 }> {
   const callStart = Date.now();
-  // OpenCode Zen requires x-opencode-session for routing — see
+  // The OpenCode Go gateway requires x-opencode-session for routing — see
   // https://opencode.ai/docs/go/#where-can-i-use-it (enforcement tightened
-  // 2026-09-06). NVIDIA NIM does not require this header.
+  // 2026-09-06) — and a custom User-Agent identifying the client.
   const isOpenCode = url.includes('opencode.ai');
   const upstreamHeaders: Record<string, string> = {
     'Content-Type': 'application/json',
@@ -138,6 +139,7 @@ async function streamOnce(
   };
   if (isOpenCode) {
     upstreamHeaders['x-opencode-session'] = newSessionId();
+    upstreamHeaders['User-Agent'] = 'google-ads-subagent/1.0 (opencode-go)';
   }
   const response = await fetch(url, {
     method: 'POST',

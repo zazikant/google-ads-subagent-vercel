@@ -18,13 +18,13 @@ import { MODELS } from '@/lib/models';
  *   data: {"type":"error","message":"...","ts":...}
  *
  * Why this endpoint:
- *   The browser can't call NVIDIA NIM / OpenCode Zen directly (no CORS).
+ *   The browser can't call the OpenCode Zen gateway directly (no CORS).
  *   The legacy /api/chat route is non-streaming and has no retry/timeout
  *   handling — a single transient error or 429 makes the whole ads pipeline
  *   fail. This route:
  *     - Sets stream:true upstream so users see live tokens (no "frozen" UI)
- *     - Per-call AbortController timeout tuned per provider (120s NVIDIA,
- *       50s OpenCode — see lib/models.ts)
+ *     - Per-call AbortController timeout tuned per provider (120s hy4,
+ *       25s GLM 5.3 — see lib/models.ts)
  *     - Up to 3 attempts with exponential backoff (500ms, 1s, 2s)
  *     - 429 rate-limit aware: 5s / 15s / 30s backoff, Retry-After honoured
  *     - Reasoning-as-content fallback when only reasoning_content returned
@@ -36,7 +36,7 @@ import { MODELS } from '@/lib/models';
  *       between the original call and continuation(s). Capped at 3 rounds.
  *
  * Edge runtime: required for streaming + long-lived requests on Vercel.
- * maxDuration 120s matches NVIDIA's timeout (slowest provider).
+ * maxDuration 120s matches the hy4 timeout (slowest provider).
  */
 export const runtime = 'edge';
 export const dynamic = 'force-dynamic';

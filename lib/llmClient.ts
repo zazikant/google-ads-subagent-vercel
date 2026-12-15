@@ -2,7 +2,8 @@
  * Send a chat completion to an OpenAI-compatible endpoint via streaming.
  *
  * Calls the same-origin Next.js route at `/api/chat-stream` (Edge, SSE),
- * which forwards the request to NVIDIA NIM / OpenCode Zen with stream:true
+ * which forwards the request to the OpenCode Zen gateway (both model slots:
+ * Tencent Hy4 flagship and GLM 5.3) with stream:true
  * and handles per-call retries, exponential backoff, 429 rate-limit
  * cooldowns, and a reasoning-as-content fallback (see controlledStream.ts).
  *

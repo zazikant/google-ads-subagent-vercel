@@ -1,4 +1,4 @@
-export type ModelId = 'nvidia-nemotron-ultra' | 'opencode-glm-5.3';
+export type ModelId = 'hy4' | 'opencode-glm-5.3';
 
 export type StageId = 'intent' | 'copy' | 'validate' | 'refine';
 
@@ -17,16 +17,16 @@ export interface ModelConfig {
   readonly defaultMaxTokens: number;
   /**
    * Value to send as `reasoning_effort` for reasoning models.
+   * - 'none' for Tencent Hy4 — the gateway spec allows only 'none' | 'high';
+   *   'none' keeps calls fast and cheap (no chain-of-thought billed).
    * - 'low' for OpenCode Zen — GLM 5.3 is
    *   thinking-only and rejects 'none'; 'low' keeps reasoning overhead minimal.
-   * - 'low' for NVIDIA NIM gateway (lowest valid value — minimizes but does
-   *   not eliminate chain-of-thought)
    * - undefined for non-reasoning models
    */
   readonly reasoningEffort?: 'none' | 'low' | 'medium' | 'high';
   /**
    * Multiplier applied to inter-stage adaptive cooldowns.
-   * - 1   = full NVIDIA-style cooldowns (3/10/20/30s based on prior stage)
+   * - 1   = full cooldowns (3/10/20/30s based on prior stage)
    * - 0   = skip cooldowns entirely (fast/reliable providers)
    * - 0.3 = short cooldowns (mild pacing)
    */
@@ -34,7 +34,7 @@ export interface ModelConfig {
   /**
    * Multiplier on retry backoff sleeps. Use < 1 for fast/reliable providers
    * that should recover quickly (OpenCode Zen), and 1 for slow providers
-   * that need longer backoff (NVIDIA NIM on 429s).
+   * that need longer backoff (the gateway on 429s).
    */
   readonly retryBackoffMultiplier?: number;
 }

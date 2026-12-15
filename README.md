@@ -5,7 +5,7 @@ Google Ads copy that actually passes compliance. Four specialized activities
 run in sequence: **strategy → copy → validate → refine**, and any issues
 the compliance activity flags are applied as fixes before you see the
 result. Backed by a same-origin Vercel serverless proxy at `/api/chat`
-so the browser never talks directly to NVIDIA / OpenCode.
+so the browser never talks directly to the OpenCode gateway.
 
 ## Models
 
@@ -13,12 +13,13 @@ Pick one in the config bar:
 
 | Model | Provider | Reasoning | Timeout |
 | --- | --- | --- | --- |
-| `nvidia/nemotron-3-ultra-550b-a55b` | NVIDIA NIM (`integrate.api.nvidia.com`) | `low` | 120s |
+| `hy4` | Tencent Hy4 via OpenCode Go (`opencode.ai/zen/go/v1`) | `none` | 120s |
 | `glm-5.3` | OpenCode Zen (`opencode.ai/zen/go`) | `low` | 25s |
 
-Reasoning-effort values are provider-specific: NVIDIA's gateway only
-accepts `low | medium | high`; OpenCode Zen accepts `none` to fully
-disable chain-of-thought. Both are set per-model in `lib/models.ts`.
+Reasoning-effort values are per-model: hy4's gateway spec only accepts
+`none | high` (we send `none` — fastest TTFB, no chain-of-thought billed);
+GLM 5.3 rejects `none`, so it sends `low`. Both are set per-model in
+`lib/models.ts`.
 
 Your API key is stored only in `localStorage`; the app makes calls
 straight to the provider via the same-origin Vercel serverless function —
@@ -72,7 +73,7 @@ lib/
   pipeline.ts             - AX DSPy-style state machine
 ```
 
-The browser never calls NVIDIA or OpenCode directly — those endpoints
+The browser never calls the OpenCode gateway directly — the endpoint
 don't return CORS headers. Instead, it calls `POST /api/chat` (same
 origin), and the serverless function in `app/api/chat/route.ts`
 forwards the request with the user's bearer token to the upstream
@@ -95,13 +96,13 @@ and
   (1 token ≈ 4 chars Latin / 2 chars CJK), clamped per-stage.
 - **Robust JSON parser** — strips code fences, extracts balanced
   brackets, fixes trailing commas, falls back to greedy regex.
-- **Provider-specific reasoning effort** — OpenCode Zen accepts `none`
-  (disables CoT entirely); NVIDIA NIM accepts only `low | medium | high`
-  (we use `low` to minimize the budget spent on character-counting CoT).
+- **Per-model reasoning effort** — hy4 accepts only `none | high` (we send
+  `none`, disabling CoT entirely — fast and cheap); GLM 5.3 rejects `none`,
+  so it sends `low` to minimize the budget spent on character-counting CoT.
 - **User-friendly errors** — 401/403/404/429/5xx each map to a specific
   message instead of dumping the raw body.
-- **Per-model timeout** — OpenCode: 50s (matches `ax-opencode-translator`'s
-  10s buffer under Vercel's 60s `maxDuration`); NVIDIA: 120s.
+- **Per-model timeout** — Hy4: 120s (matches `ax-translator`'s transport);
+  GLM 5.3: 25s.
 - **AbortController plumbing** — user can cancel mid-run, and every fetch
   has a model-specific timeout.
 - **Fast mode** — single-pass `intent → copy` for Vercel Hobby plan or

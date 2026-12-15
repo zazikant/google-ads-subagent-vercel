@@ -1,26 +1,26 @@
 /**
  * Vercel serverless proxy — `/api/chat`.
  *
- * The browser can't call NVIDIA NIM or OpenCode Zen directly because those
- * endpoints don't return CORS headers. This proxy accepts a chat completion
+ * The browser can't call the OpenCode Zen gateway directly because the
+ * endpoint doesn't return CORS headers. This proxy accepts a chat completion
  * request from the same-origin Next.js frontend and forwards it server-side.
  *
  * The user's API key travels in the `Authorization: Bearer` header of this
  * request and is forwarded upstream as-is. Nothing is stored.
  *
  * Implements the EXACT request shape used by:
- *   - D:\test\ax-translator\src\lib\nvidia-client.ts   (NVIDIA, 120s timeout)
- *   - D:\test\ax-opencode-translator\src\lib\llm-client.ts  (OpenCode, 50s, reasoning_effort="low")
+ *   - ax-translator/src/lib/hy4-client.ts           (Hy4, 120s timeout, reasoning_effort='none')
+ *   - ax-opencode-translator/src/lib/llm-client.ts  (OpenCode, 50s, reasoning_effort="low")
  *
  * OpenCode gateway additionally requires `x-opencode-session` for routing
- * (enforcement tightened 2026-09-06). NVIDIA does not require it.
+ * (enforcement tightened 2026-09-06) plus a custom User-Agent.
  * See https://opencode.ai/docs/go/#where-can-i-use-it
  */
 
 import { randomUUID } from 'node:crypto';
 
 interface ChatRequest {
-  model: 'nvidia-nemotron-ultra' | 'opencode-glm-5.3';
+  model: 'hy4' | 'opencode-glm-5.3';
   messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>;
   maxTokens?: number;
   temperature?: number;
@@ -32,17 +32,16 @@ interface ProviderConfig {
   readonly model: string;
   readonly defaultMaxTokens: number;
   readonly reasoningEffort?: 'none' | 'low' | 'medium' | 'high';
-  readonly acceptsReasoningNone: boolean;
 }
 
 const PROVIDERS: Record<ChatRequest['model'], ProviderConfig> = {
-  'nvidia-nemotron-ultra': {
-    baseUrl: 'https://integrate.api.nvidia.com/v1/chat/completions',
-    model: 'nvidia/nemotron-3-ultra-550b-a55b',
+  hy4: {
+    baseUrl: 'https://opencode.ai/zen/go/v1/chat/completions',
+    model: 'hy4',
     defaultMaxTokens: 8192,
-    // NVIDIA gateway rejects 'none' — valid values: 'low' | 'medium' | 'high'
-    reasoningEffort: 'low',
-    acceptsReasoningNone: false,
+    // hy4 gateway spec: only 'none' | 'high'. 'none' keeps TTFB fast with
+    // no chain-of-thought billed.
+    reasoningEffort: 'none',
   },
   'opencode-glm-5.3': {
     baseUrl: 'https://opencode.ai/zen/go/v1/chat/completions',
@@ -51,7 +50,6 @@ const PROVIDERS: Record<ChatRequest['model'], ProviderConfig> = {
     // OpenCode Zen: GLM 5.3 is thinking-only and rejects 'none'.
     // Use 'low' (must be string, not int).
     reasoningEffort: 'low',
-    acceptsReasoningNone: false,
   },
 };
 
@@ -116,7 +114,7 @@ export async function POST(req: Request): Promise<Response> {
   }
 
   // Build upstream headers. OpenCode Zen requires x-opencode-session for
-  // routing (HTTP 400 MissingSessionID otherwise); NVIDIA does not.
+  // routing (HTTP 400 MissingSessionID otherwise) plus a custom User-Agent.
   const isOpenCode = config.baseUrl.includes('opencode.ai');
   const upstreamHeaders: Record<string, string> = {
     'Content-Type': 'application/json',
@@ -124,6 +122,7 @@ export async function POST(req: Request): Promise<Response> {
   };
   if (isOpenCode) {
     upstreamHeaders['x-opencode-session'] = randomUUID();
+    upstreamHeaders['User-Agent'] = 'google-ads-subagent/1.0 (opencode-go)';
   }
 
   try {

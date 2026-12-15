@@ -1,23 +1,22 @@
 import type { ModelConfig, ModelId } from './types';
 
 export const MODELS: Record<ModelId, ModelConfig> = {
-  'nvidia-nemotron-ultra': {
-    id: 'nvidia-nemotron-ultra',
-    name: 'NVIDIA Nemotron Ultra 550B',
-    description: 'NVIDIA Nemotron-3-Ultra-550B (MoE, 55B active) served via NVIDIA NIM (integrate.api.nvidia.com). Reasoning model — always sends reasoning_effort low to keep TTFB ~4s.',
-    baseUrl: 'https://integrate.api.nvidia.com/v1/chat/completions',
-    model: 'nvidia/nemotron-3-ultra-550b-a55b',
-    reasoningEffort: 'low',
-    docsUrl: 'https://build.nvidia.com/nvidia/nemotron-3-ultra-550b-a55b',
+  hy4: {
+    id: 'hy4',
+    name: 'Tencent Hy4',
+    description: 'Tencent Hunyuan Hy4 flagship (model id "hy4") via the OpenCode Go gateway (opencode.ai/zen/go/v1). 1M-token context, up to 64K output tokens per call. reasoning_effort "none" (the gateway spec allows only "none" | "high") keeps TTFB low with no chain-of-thought billed.',
+    baseUrl: 'https://opencode.ai/zen/go/v1/chat/completions',
+    model: 'hy4',
+    reasoningEffort: 'none',
+    docsUrl: 'https://opencode.ai/docs/go',
     timeoutMs: 120_000,
-    // Nemotron-3's known failure mode: with a small max_tokens it can spend
-    // the entire budget on reasoning_content and return empty content.
-    // 8192 (tradingview-notes-app-nvidia NVIDIA_DEFAULT_MAX_TOKENS) leaves
-    // room for both the reasoning trail and the actual answer.
+    // hy4 accepts up to 64K output tokens per call (gateway spec), so 8192
+    // is a comfort budget for ad copy + validation JSON rather than a
+    // truncation guard. The auto-continue loop covers longer outputs.
     defaultMaxTokens: 8192,
-    // NVIDIA NIM can be slow for long generations (TTFB ~4s with reasoning
-    // effort low) → keep the long per-call timeout and full inter-stage
-    // cooldowns. The 3-attempt retry loop handles transient failures on top.
+    // Flagship tier can be slower under burst traffic → keep the long
+    // per-call timeout and full inter-stage cooldowns. The 3-attempt retry
+    // loop handles transient failures on top.
     cooldownMultiplier: 1,
     retryBackoffMultiplier: 1,
   },
@@ -41,7 +40,7 @@ export const MODELS: Record<ModelId, ModelConfig> = {
   },
 };
 
-export const DEFAULT_MODEL: ModelId = 'nvidia-nemotron-ultra';
+export const DEFAULT_MODEL: ModelId = 'hy4';
 
 export const STAGE_TEMPERATURES = {
   intent: 0.3,
